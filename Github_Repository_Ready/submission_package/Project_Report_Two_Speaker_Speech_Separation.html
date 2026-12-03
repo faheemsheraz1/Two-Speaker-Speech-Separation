@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two Speaker Speech Separation Project Report</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #1f2933; background: #e8edf2; font-family: Arial, Helvetica, sans-serif; font-size: 10.25pt; line-height: 1.47; }
+    .page { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto 8mm; padding: 17mm 18mm 18mm; background: #fff; page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
+    .cover { padding-top: 35mm; display: flex; flex-direction: column; }
+    .kicker { margin: 0 0 10mm; color: #1e5f95; font-size: 10pt; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+    h1, h2, h3 { margin: 0; color: #000; font-weight: 700; }
+    h1 { font-size: 29pt; line-height: 1.12; max-width: 145mm; }
+    h2 { font-size: 18pt; line-height: 1.2; margin-bottom: 5mm; }
+    h3 { font-size: 12pt; line-height: 1.25; margin: 5mm 0 2mm; }
+    p { margin: 0 0 3.5mm; }
+    .subtitle { margin: 6mm 0 13mm; max-width: 140mm; color: #425466; font-size: 14pt; line-height: 1.35; }
+    .team { margin-top: 11mm; font-size: 11pt; line-height: 1.7; }
+    .course { margin-top: 13mm; color: #52616b; }
+    .abstract { margin-top: auto; max-width: 155mm; }
+    .abstract p { font-size: 10.5pt; }
+    .label { font-weight: 700; }
+    .page-number { position: absolute; right: 18mm; bottom: 10mm; color: #667787; font-size: 8.5pt; }
+    .section-lead { color: #425466; font-size: 10.75pt; }
+    ul, ol { margin: 2.5mm 0 4mm 5mm; padding-left: 5mm; }
+    li { margin: 1.7mm 0; }
+    table { width: 100%; border-collapse: collapse; margin: 4mm 0; font-size: 8.7pt; }
+    th, td { border: 0.35mm solid #d4dce4; padding: 2.2mm 2mm; vertical-align: top; }
+    th { background: #1e5f95; color: #fff; font-weight: 700; text-align: left; }
+    tbody tr:nth-child(even) { background: #f4f7fa; }
+    .compact td, .compact th { padding: 1.7mm 1.5mm; }
+    .number { text-align: right; white-space: nowrap; }
+    .citation { color: #1e5f95; text-decoration: none; }
+    .note { color: #3f4f5e; }
+    .caption { margin-top: -1mm; color: #52616b; font-size: 8.5pt; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+    .reference { margin-bottom: 3mm; padding-left: 6mm; text-indent: -6mm; font-size: 9.2pt; }
+    code { font-family: Consolas, "Courier New", monospace; font-size: 8.7pt; color: #1f2933; }
+    pre { margin: 3mm 0 4mm; padding: 3mm; border: 0.25mm solid #d9e1e8; background: #f7f9fb; font-family: Consolas, "Courier New", monospace; font-size: 7.8pt; line-height: 1.35; white-space: pre-wrap; }
+    @media screen { .page { box-shadow: 0 1mm 4mm rgba(31, 41, 51, .16); } }
+  </style>
+</head>
+<body>
+  <section class="page cover">
+    <p class="kicker">Programming for AI MSAI</p>
+    <h1>Two Speaker Speech Separation Project Report</h1>
+    <p class="subtitle">A comparative pilot evaluation of Conv-TasNet, SepFormer, and Noise Aware Speech Separation on single channel mixtures</p>
+    <div class="team">
+      <div><span class="label">Muhammad Faheem</span> - 84816</div>
+      <div><span class="label">Shamsa Tariq Raja</span> - 81222</div>
+      <div><span class="label">Muhammad Waqas</span> - 83922</div>
+    </div>
+    <p class="course">Course: Programming for AI (MSAI)<br>Submission date: 24 November 2026</p>
+    <div class="abstract">
+      <h3>Abstract</h3>
+      <p>This project separates a single microphone recording containing two speakers into two anonymous speech tracks. It compares three pretrained systems: TorchAudio Conv-TasNet, SpeechBrain SepFormer, and the noise aware SepFormer variant NASS. The implementation provides a desktop demonstration with file and microphone input, waveform playback, click to seek, output saving, progress feedback, and light and dark themes. A local web interface compares the three models on one recording and calculates PI-SI-SDRi only when clean reference tracks are supplied.</p>
+      <p>Our measured pilot uses five clean and five noisy or reverberant two speaker recordings with paired references. SepFormer achieved the highest mean PI-SI-SDRi in this pilot, while Conv-TasNet was substantially faster. The small pilot supports a transparent speed-quality comparison, but it does not reproduce published results or establish performance on all real meeting recordings.</p>
+    </div>
+    <div class="page-number">1</div>
+  </section>
+
+  <section class="page">
+    <h2>1 Problem and Research Question</h2>
+    <p class="section-lead">Overlapping speech in a single channel recording makes it difficult to replay, review, transcribe, or analyse each participant independently.</p>
+    <p>Meetings, interviews, online classes, and informal discussions often use one laptop or external microphone. When two people speak at the same time, the microphone captures a mixture rather than a separate signal for each person. The task in this project is blind two speaker speech separation: estimate two speech waveforms from one mixed waveform without identifying either person by name.</p>
+    <h3>Research question</h3>
+    <p>How do Conv-TasNet, SepFormer, and NASS compare in separation quality and inference time on the same two speaker recordings?</p>
+    <h3>Project objectives</h3>
+    <ul>
+      <li>Prepare a reproducible evaluation manifest containing a mixture and two matched reference speakers for every case.</li>
+      <li>Apply mono conversion and 8 kHz resampling consistently before scoring the three pretrained systems.</li>
+      <li>Measure permutation invariant SI-SDR improvement and model inference time on the same machine.</li>
+      <li>Report clean and noisy or reverberant cases separately.</li>
+      <li>Provide a usable desktop demonstration and a local single page web comparison interface.</li>
+    </ul>
+    <h3>Scope</h3>
+    <p>The system works offline on a single audio channel and produces two anonymous output tracks. It does not perform diarization, name a speaker, guarantee a stable speaker label throughout a very long conversation, process more than two speakers, or provide real time streaming. Quality can degrade with severe overlap, room echo, background noise, non-English speech, music, or recordings unlike the model training data.</p>
+    <div class="page-number">2</div>
+  </section>
+
+  <section class="page">
+    <h2>2 Related Work and Model Selection</h2>
+    <p class="section-lead">The primary paper explains the Conv-TasNet architecture used by the fast baseline. SepFormer and NASS provide a Transformer based comparison and a noise aware extension.</p>
+    <h3>Primary research paper</h3>
+    <p>Luo and Mesgarani introduced Conv-TasNet as an end to end time domain separation network. It encodes a waveform into learned features, estimates source masks with a temporal convolutional network, and decodes the separated features back into waveforms [1]. The paper is directly relevant because the fast baseline in this project uses the official TorchAudio <code>CONVTASNET_BASE_LIBRI2MIX</code> pretrained pipeline. Our project uses pretrained inference rather than training Conv-TasNet from scratch, so it does not claim an exact reproduction of the paper.</p>
+    <h3>Supporting research</h3>
+    <div class="two-col">
+      <div>
+        <p><span class="label">LibriMix.</span> Cosentino et al. describe an open source source separation dataset derived from LibriSpeech and noise recordings [2]. The official repository supports two speaker mixtures at 8 kHz or 16 kHz and clean or noisy mixture types.</p>
+        <p><span class="label">SepFormer.</span> Subakan et al. describe attention based separation mechanisms that model local and longer temporal relationships using a dual path Transformer design [3]. This project uses a pretrained SpeechBrain Libri2Mix checkpoint for inference.</p>
+      </div>
+      <div>
+        <p><span class="label">NASS.</span> Zhang et al. add a predicted noise output to a SepFormer based separator and use patch wise contrastive learning to reduce noise leakage into speech outputs [4]. The released NASS checkpoint produces two speech tracks and one residual noise track.</p>
+        <p><span class="label">Comparison principle.</span> Published paper scores remain separate from our group run results. The models, checkpoints, data subset, preprocessing, hardware, and metric implementation differ from the original papers.</p>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Model</th><th>Role in this project</th><th>Reason for inclusion</th></tr></thead>
+      <tbody>
+        <tr><td>Conv-TasNet</td><td>Fast time domain baseline</td><td>Primary paper architecture and official TorchAudio Libri2Mix weights</td></tr>
+        <tr><td>SepFormer</td><td>Transformer based reference model</td><td>Higher capacity pretrained separator with an available Libri2Mix checkpoint</td></tr>
+        <tr><td>NASS</td><td>Noise aware comparison model</td><td>Separates two speech tracks and an estimated noise track for noisy mixtures</td></tr>
+      </tbody>
+    </table>
+    <div class="page-number">3</div>
+  </section>
+
+  <section class="page">
+    <h2>3 Dataset and Data Governance</h2>
+    <p class="section-lead">Reference based evaluation requires a mixture plus the original clean waveform for each of the two speakers.</p>
+    <h3>Dataset source and intended final evaluation data</h3>
+    <p>The project is designed around the public Libri2Mix portion of LibriMix. LibriMix provides clean mixtures (<code>mix_clean</code>), noisy mixtures (<code>mix_both</code>), and paired source folders (<code>s1</code> and <code>s2</code>). The official generator can produce the 8 kHz, two speaker, min mode configuration used by the selected checkpoints [2, 5]. The official test split must remain held out from model tuning.</p>
+    <p class="note"><span class="label">Data access.</span> The submission includes <code>Dataset_and_Paper_Access.md</code> with the official repository link, a generation command, expected folder layout, and the manifest command used by the benchmark. The raw public dataset is not duplicated inside this project because it is large and should be downloaded from its official source.</p>
+    <h3>Measured pilot data</h3>
+    <table class="compact">
+      <thead><tr><th>Condition</th><th>Cases</th><th>Total duration</th><th>Input rate</th><th>Use in report</th></tr></thead>
+      <tbody>
+        <tr><td>Clean</td><td class="number">5</td><td class="number">31.225 s</td><td class="number">8 kHz mono</td><td>Mini Libri2Mix style samples with two paired references</td></tr>
+        <tr><td>Noisy or reverberant</td><td class="number">5</td><td class="number">29.291 s</td><td class="number">16 kHz mono</td><td>Local two source examples with paired references, resampled before scoring</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">Table 1. Pilot manifest summary produced before the measured benchmark. The noisy or reverberant pilot is not presented as the official Libri2Mix <code>mix_both</code> test set.</p>
+    <h3>Privacy and responsible data handling</h3>
+    <ul>
+      <li>The objective benchmark uses paired reference samples. It does not use personally identifiable microphone recordings.</li>
+      <li>The microphone feature is a local demonstration feature. A recording stays on the user machine unless the user explicitly saves it.</li>
+      <li>Do not submit classmates' meeting audio, private interviews, or any restricted material as evaluation data.</li>
+      <li>Use public data through the official source and retain the manifest, environment details, and code version with the results.</li>
+    </ul>
+    <div class="page-number">4</div>
+  </section>
+
+  <section class="page">
+    <h2>4 Methodology and Application Design</h2>
+    <p class="section-lead">Every model receives the same mixture case. The benchmark adapter standardises only the steps necessary for compatible inference and fair scoring.</p>
+    <h3>Separation workflow</h3>
+    <ol>
+      <li>Load an audio file, convert stereo or multi channel input to mono, remove invalid numerical values, and resample to 8 kHz.</li>
+      <li>Run the selected pretrained separator on the prepared mixture.</li>
+      <li>Keep two estimated speech outputs. NASS also saves a third estimated noise output for inspection.</li>
+      <li>Align all mixture, estimate, and reference vectors to their common length for scoring.</li>
+      <li>Save separated WAV files, a per case result table, an aggregate summary, timing metadata, and a blank listening check sheet.</li>
+    </ol>
+    <h3>Implementation architecture</h3>
+    <table>
+      <thead><tr><th>Component</th><th>Implementation</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>Desktop demonstration</td><td><code>FastSpeakerSeparation.py</code></td><td>File or microphone input, waveform display, seek and playback, output saving, progress status, and light or dark themes</td></tr>
+        <tr><td>Benchmark</td><td><code>comparison_benchmark.py</code></td><td>Deterministic manifest, PI-SI-SDRi, timing, output WAVs, CSV, JSON, and listening template</td></tr>
+        <tr><td>NASS adapter</td><td><code>nass_inference.py</code></td><td>Runs the released NASS checkpoint in an isolated Python 3.10 environment</td></tr>
+        <tr><td>Web comparison</td><td><code>web_interface.py</code></td><td>Local browser comparison, audio playback, optional reference scoring, and no reference diagnostics</td></tr>
+      </tbody>
+    </table>
+    <h3>Why NASS uses a separate environment</h3>
+    <p>The released NASS code depends on an older SpeechBrain and PyTorch stack than the desktop application. The project isolates it in <code>.nass_venv</code> so installing NASS does not break the working main application environment. This is a reproducibility decision, not a change to the NASS model.</p>
+    <div class="page-number">5</div>
+  </section>
+
+  <section class="page">
+    <h2>5 Evaluation Design</h2>
+    <p class="section-lead">Objective scores use known clean references. A real microphone recording without references cannot produce a valid SI-SDRi value.</p>
+    <h3>Permutation invariant SI-SDR improvement</h3>
+    <p>The output channel order of a separator is arbitrary. For each two speaker case, the benchmark scores both possible assignments of estimates to reference speakers and retains the assignment with the higher mean SI-SDR. It then subtracts the mean mixture baseline:</p>
+    <pre>PI-SI-SDRi = best mean SI-SDR(estimated speakers, reference speakers)
+minus mean SI-SDR(mixture, reference speakers)</pre>
+    <p>Positive PI-SI-SDRi means that the estimates improve on the original mixture under this reference based metric. Higher values generally indicate better separation for the evaluated sample, but they do not replace listening checks or prove quality on unseen domains.</p>
+    <h3>Timing protocol</h3>
+    <ul>
+      <li>All three models use the same manifest and run on the same Windows 10 CPU only machine.</li>
+      <li>Inference time measures the separation pass only. File loading, WAV writing, and metric computation are excluded.</li>
+      <li>Real time factor (RTF) equals inference seconds divided by input duration. An RTF below 1 would be faster than the recording duration.</li>
+      <li>Python 3.12.3 and PyTorch 2.3.0 CPU were recorded in <code>experiment_metadata.json</code>.</li>
+    </ul>
+    <h3>Listening checks and real recordings</h3>
+    <p>The benchmark writes <code>listening_check_template.csv</code> with one row per model and case. It should be completed after listening for residual speech leakage, distortion, speaker swaps, and silence. The template remains blank in this package because ratings should come from real listeners rather than be invented.</p>
+    <p>For a microphone recording without clean references, the web page reports gain aligned mixture consistency, output similarity, and energy difference. These are diagnostics only. They are deliberately not labelled as PI-SI-SDRi or ground truth separation quality.</p>
+    <div class="page-number">6</div>
+  </section>
+
+  <section class="page">
+    <h2>6 Experiment Setup</h2>
+    <p class="section-lead">The measured pilot processes every case through every model before aggregation.</p>
+    <table>
+      <thead><tr><th>Item</th><th>Configuration</th></tr></thead>
+      <tbody>
+        <tr><td>Cases</td><td>10 total: 5 clean and 5 noisy or reverberant cases</td></tr>
+        <tr><td>Models</td><td>Conv-TasNet, SepFormer, and NASS</td></tr>
+        <tr><td>Input preparation</td><td>Mono waveform, finite values, and 8 kHz model input</td></tr>
+        <tr><td>Metric</td><td>Permutation invariant SI-SDR improvement in dB</td></tr>
+        <tr><td>Timing scope</td><td>Model separation pass only</td></tr>
+        <tr><td>Execution device</td><td>CPU on Windows 10</td></tr>
+        <tr><td>Reproducibility files</td><td><code>pilot_manifest.csv</code>, EDA JSON, per case CSV and JSON, summary CSV, metadata JSON, and saved WAV outputs</td></tr>
+      </tbody>
+    </table>
+    <h3>Benchmark command</h3>
+    <pre>.\.venv\Scripts\python.exe .\comparison_benchmark.py benchmark --manifest .\benchmark_smoke\pilot_manifest.csv --output-dir .\submission_package\benchmark_results --models convtasnet sepformer nass --device cpu</pre>
+    <h3>Fair comparison controls</h3>
+    <p>The same manifest, two reference tracks, preprocessing target rate, scoring code, and CPU device were used for the three models. The report separates our measured pilot results from claims in the literature. NASS is scored only on its two speech outputs; its third noise output is saved but not mapped to a reference speaker score.</p>
+    <p class="note"><span class="label">Interpretation boundary.</span> This ten case pilot provides an implementation check and a small measured comparison. A larger held out official Libri2Mix test subset, such as the proposed 50 clean and 50 noisy recordings, would provide stronger evidence for a final research conclusion.</p>
+    <div class="page-number">7</div>
+  </section>
+
+  <section class="page">
+    <h2>7 Group Run Results</h2>
+    <p class="section-lead">These values are our own measured pilot results. They are not copied from any paper and should not be compared numerically with paper tables without matching the data and protocol.</p>
+    <table class="compact">
+      <thead><tr><th>Model</th><th>Condition</th><th>Cases</th><th>Mean PI-SI-SDRi</th><th>Mean inference</th><th>Mean RTF</th></tr></thead>
+      <tbody>
+        <tr><td>Conv-TasNet</td><td>Clean</td><td class="number">5</td><td class="number">16.281 dB</td><td class="number">6.774 s</td><td class="number">1.116</td></tr>
+        <tr><td>Conv-TasNet</td><td>Noisy or reverberant</td><td class="number">5</td><td class="number">4.126 dB</td><td class="number">6.374 s</td><td class="number">1.097</td></tr>
+        <tr><td>SepFormer</td><td>Clean</td><td class="number">5</td><td class="number">21.159 dB</td><td class="number">32.989 s</td><td class="number">5.339</td></tr>
+        <tr><td>SepFormer</td><td>Noisy or reverberant</td><td class="number">5</td><td class="number">10.306 dB</td><td class="number">29.330 s</td><td class="number">4.951</td></tr>
+        <tr><td>NASS</td><td>Clean</td><td class="number">5</td><td class="number">18.371 dB</td><td class="number">31.258 s</td><td class="number">4.977</td></tr>
+        <tr><td>NASS</td><td>Noisy or reverberant</td><td class="number">5</td><td class="number">6.082 dB</td><td class="number">37.913 s</td><td class="number">6.799</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">Table 2. Aggregate pilot values from <code>submission_package/benchmark_results/summary_by_model_and_condition.csv</code>. Inference excludes file I/O and metric computation.</p>
+    <h3>Direct observations</h3>
+    <ul>
+      <li>SepFormer produced the highest average PI-SI-SDRi on both pilot conditions: 21.159 dB on clean cases and 10.306 dB on noisy or reverberant cases.</li>
+      <li>Conv-TasNet was the fastest model, with an RTF close to 1.1, but its quality fell most on the noisy or reverberant cases.</li>
+      <li>NASS improved on Conv-TasNet in this pilot but did not exceed SepFormer. Its noisy or reverberant RTF was the slowest measured value.</li>
+    </ul>
+    <div class="page-number">8</div>
+  </section>
+
+  <section class="page">
+    <h2>8 Interpretation and Limitations</h2>
+    <p class="section-lead">The measured pilot exposes a clear speed-quality trade-off, while the small sample and domain mismatch limit the strength of the conclusion.</p>
+    <h3>Model choice for the current project</h3>
+    <table>
+      <thead><tr><th>Need</th><th>Evidence from the pilot</th><th>Practical choice</th></tr></thead>
+      <tbody>
+        <tr><td>Fast desktop demonstration</td><td>Conv-TasNet completed near the input duration and was much faster than the Transformer systems.</td><td>Conv-TasNet</td></tr>
+        <tr><td>Highest reference based separation score</td><td>SepFormer had the best mean PI-SI-SDRi in both conditions.</td><td>SepFormer for offline comparison</td></tr>
+        <tr><td>Noise aware research comparison</td><td>NASS exposes a residual noise output and offers a relevant supporting paper.</td><td>NASS as a comparison model, not the default fast engine</td></tr>
+      </tbody>
+    </table>
+    <h3>Limitations to state in the submission</h3>
+    <ul>
+      <li>Five cases per condition are too few to estimate stable average performance or statistical uncertainty.</li>
+      <li>The noisy or reverberant pilot is locally prepared and is not an official Libri2Mix <code>mix_both</code> held out test subset.</li>
+      <li>All models are pretrained. The group did not train or fine tune a new neural separator.</li>
+      <li>Metrics require two clean reference signals. They cannot verify the true quality of a normal meeting recording with no isolated speakers.</li>
+      <li>The system can exchange its anonymous output order, leak the other speaker, or retain noise under difficult overlap and acoustic conditions.</li>
+      <li>RTF depends on the machine. These timing values apply to the measured CPU only environment.</li>
+    </ul>
+    <h3>Paper comparison statement</h3>
+    <p>The NASS paper reports improvements on its own noisy benchmarks under its published training and evaluation setup [4]. The present pilot does not reproduce that setup. The result that SepFormer scored higher than NASS here should therefore be reported as a local observation, not as a contradiction of the paper.</p>
+    <div class="page-number">9</div>
+  </section>
+
+  <section class="page">
+    <h2>9 Demonstration and Reproducibility</h2>
+    <p class="section-lead">The project supplies a visible desktop application, a local web comparison, test scripts, model setup instructions, and outputs needed to repeat the pilot.</p>
+    <h3>Desktop application features</h3>
+    <ul>
+      <li>Open an audio file or record through a laptop or external microphone.</li>
+      <li>Select microphone input, start and stop recording, and view progress feedback.</li>
+      <li>Show a waveform while recording and for the mixture, Speaker 1, and Speaker 2 outputs.</li>
+      <li>Click a waveform to seek playback from that time.</li>
+      <li>Save two WAV outputs and switch between a dark theme and a Windows inspired light theme.</li>
+    </ul>
+    <h3>Local web comparison</h3>
+    <p>Run <code>web_interface.py</code> and open <code>http://127.0.0.1:7860</code>. The page accepts one mixed recording, allows Conv-TasNet, SepFormer, and NASS selection, plays the mixture and outputs, and makes each output downloadable. If two clean references are uploaded, it reports true PI-SI-SDRi for each selected model. Without references it reports clearly labelled diagnostics rather than claiming a ground truth score.</p>
+    <h3>Quick start</h3>
+    <pre>py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -p "test_*.py"
+.\.venv\Scripts\python.exe .\FastSpeakerSeparation.py
+
+Optional local browser interface
+.\.venv\Scripts\python.exe .\web_interface.py
+
+One-time NASS environment and checkpoint setup
+powershell -ExecutionPolicy Bypass -File .\setup_nass.ps1</pre>
+    <p>The root <code>README.md</code> describes model locations, evaluation commands, NASS isolation, and the full Libri2Mix manifest workflow. The source code is commented at its public class and function boundaries and includes automated tests for benchmark metric handling and web diagnostics.</p>
+    <div class="page-number">10</div>
+  </section>
+
+  <section class="page">
+    <h2>References and Submission Assets</h2>
+    <h3>References</h3>
+    <p class="reference">[1] Y. Luo and N. Mesgarani, "Conv-TasNet: Surpassing Ideal Time-Frequency Magnitude Masking for Speech Separation," <i>IEEE ACM Transactions on Audio Speech and Language Processing</i>, vol. 27, no. 8, pp. 1256-1266, 2019. DOI: <a class="citation" href="https://doi.org/10.1109/TASLP.2019.2915167">10.1109/TASLP.2019.2915167</a>.</p>
+    <p class="reference">[2] J. Cosentino, M. Pariente, S. Cornell, A. Deleforge, and E. Vincent, "LibriMix: An Open-Source Dataset for Generalizable Speech Separation," arXiv:2005.11262, 2020. Official project: <a class="citation" href="https://github.com/JorisCos/LibriMix">github.com/JorisCos/LibriMix</a>.</p>
+    <p class="reference">[3] C. Subakan, M. Ravanelli, S. Cornell, M. Bronzi, and J. Zhong, "Exploring Self-Attention Mechanisms for Speech Separation," <i>IEEE ACM Transactions on Audio Speech and Language Processing</i>, vol. 31, pp. 2169-2180, 2023. DOI: <a class="citation" href="https://doi.org/10.1109/TASLP.2023.3282097">10.1109/TASLP.2023.3282097</a>.</p>
+    <p class="reference">[4] Z. Zhang, C. Chen, H.-H. Chen, X. Liu, Y. Hu, and E. S. Chng, "Noise-Aware Speech Separation with Contrastive Learning," <i>ICASSP 2024</i>, pp. 1381-1385, 2024. DOI: <a class="citation" href="https://doi.org/10.1109/ICASSP48485.2024.10448214">10.1109/ICASSP48485.2024.10448214</a>. Code and released checkpoint: <a class="citation" href="https://github.com/TzuchengChang/NASS">github.com/TzuchengChang/NASS</a>.</p>
+    <p class="reference">[5] TorchAudio, "CONVTASNET_BASE_LIBRI2MIX." <a class="citation" href="https://docs.pytorch.org/audio/stable/generated/torchaudio.pipelines.CONVTASNET_BASE_LIBRI2MIX.html">Official pipeline documentation</a>.</p>
+    <p class="reference">[6] SpeechBrain, "SepFormer Libri2Mix pretrained model." <a class="citation" href="https://huggingface.co/speechbrain/sepformer-libri2mix">Model card and checkpoint</a>.</p>
+    <h3>Submission asset checklist</h3>
+    <table class="compact">
+      <thead><tr><th>Required item</th><th>Provided location</th></tr></thead>
+      <tbody>
+        <tr><td>Project report</td><td>This PDF and editable HTML source in <code>submission_package</code></td></tr>
+        <tr><td>Presentation slides</td><td><code>submission_package/Two_Speaker_Speech_Separation_Presentation.pptx</code></td></tr>
+        <tr><td>Source code and run instructions</td><td>Project root, <code>README.md</code>, requirements files, setup script, and test files</td></tr>
+        <tr><td>Research paper link and DOI</td><td><code>submission_package/Dataset_and_Paper_Access.md</code> and References above</td></tr>
+        <tr><td>Dataset link and access instructions</td><td><code>submission_package/Dataset_and_Paper_Access.md</code></td></tr>
+        <tr><td>Objective benchmark evidence</td><td><code>submission_package/benchmark_results</code></td></tr>
+      </tbody>
+    </table>
+    <p class="note"><span class="label">Final manual task.</span> Complete the blank listening check sheet after genuine listening, if the instructor requires a formal listening result. Do not fabricate listening ratings.</p>
+    <div class="page-number">11</div>
+  </section>
+</body>
+</html>
+

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Local comparison interface for Conv-TasNet, SepFormer, and NASS speaker separation.">
+  <title>TwoSpeaker Lab - Model Evaluation</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="TwoSpeaker Lab home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>TwoSpeaker <strong>Lab</strong></span>
+    </a>
+    <div class="header-actions">
+      <div class="theme-switch" role="group" aria-label="Choose colour theme">
+        <button type="button" class="theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+        <button type="button" class="theme-option" data-theme-choice="dark" aria-pressed="true">Dark</button>
+      </div>
+      <span class="local-badge"><span></span> Local processing only</span>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <p class="eyebrow">Three-model evaluation workspace</p>
+      <h1>Compare separation quality<br><em>with evidence, not guesses.</em></h1>
+      <p class="hero-copy">Upload a two-speaker mixture, choose one or more models, then listen to each output. Add clean speaker references when you want an objective PI-SI-SDRi score.</p>
+      <div class="hero-points" aria-label="Key workflow benefits">
+        <span>Private local files</span><span>Same input for every model</span><span>Audio plus metrics together</span>
+      </div>
+    </section>
+
+    <section class="workflow" aria-label="Four step workflow">
+      <div><b>1</b><span>Upload mixture</span></div>
+      <div><b>2</b><span>Choose models</span></div>
+      <div><b>3</b><span>Run comparison</span></div>
+      <div><b>4</b><span>Listen and score</span></div>
+    </section>
+
+    <section class="alert error" id="client-error" role="alert" hidden></section>
+    {% if error %}
+      <section class="alert error" role="alert"><strong>Could not run the evaluation.</strong><span>{{ error }}</span></section>
+    {% endif %}
+
+    <section class="workspace">
+      <form class="control-panel" method="post" enctype="multipart/form-data" id="evaluation-form" data-api-url="{{ url_for('evaluate_api') }}">
+        <div class="panel-heading">
+          <p class="eyebrow">Evaluation setup</p>
+          <h2>Prepare one fair test</h2>
+          <p>Each selected model receives the exact same uploaded mixture. Results will appear below without leaving this page.</p>
+        </div>
+
+        <fieldset>
+          <legend>1. Mixture recording</legend>
+          <label class="file-drop" for="mixture">
+            <span class="file-icon" aria-hidden="true">~</span>
+            <span><strong>Choose the mixed two-speaker recording</strong><small>WAV or FLAC recommended - up to 500 MB</small></span>
+            <input id="mixture" name="mixture" type="file" accept="audio/wav,audio/x-wav,audio/flac,audio/mpeg,audio/ogg" required>
+          </label>
+          <p class="selected-file" id="mixture-name">No mixture selected yet</p>
+          <div class="mixture-preview" id="mixture-preview" hidden>
+            <div><strong>Mixed sample</strong><small>Preview the input before separation</small></div>
+            <audio id="mixture-audio" controls preload="metadata">Your browser cannot play this audio file.</audio>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>2. Optional references for metrics</legend>
+          <p class="helper">Upload <em>both</em> clean references to calculate PI-SI-SDRi. Leave both empty when you only want to listen to outputs.</p>
+          <div class="reference-grid">
+            <label class="compact-file" for="source1"><span>Reference speaker 1</span><input id="source1" name="source1" type="file" accept="audio/wav,audio/x-wav,audio/flac,audio/mpeg,audio/ogg"></label>
+            <label class="compact-file" for="source2"><span>Reference speaker 2</span><input id="source2" name="source2" type="file" accept="audio/wav,audio/x-wav,audio/flac,audio/mpeg,audio/ogg"></label>
+          </div>
+          <label class="select-label" for="condition">Recording condition
+            <select id="condition" name="condition">
+              <option value="clean" {% if selected_condition == 'clean' %}selected{% endif %}>Clean mixture</option>
+              <option value="noisy" {% if selected_condition == 'noisy' %}selected{% endif %}>Noisy or meeting-like mixture</option>
+            </select>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>3. Models to compare</legend>
+          <div class="model-list">
+            {% for key, model in models.items() %}
+              <label class="model-choice" for="model-{{ key }}">
+                <input id="model-{{ key }}" name="models" type="checkbox" value="{{ key }}" {% if key in selected_models %}checked{% endif %}>
+                <span class="checkbox-visual" aria-hidden="true"></span>
+                <span class="model-copy"><strong>{{ model.label }}</strong><small>{{ model.short }} - {{ model.description }}</small></span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <button class="run-button" type="submit" id="run-button"><span>Run selected comparison</span><small>CPU processing can take time for SepFormer and NASS</small></button>
+        <p class="privacy-note">Your recording never leaves this computer. Results are saved in <code>web_results</code>.</p>
+      </form>
+
+      <aside class="side-panel">
+        <div class="explain-panel" id="explain-panel">
+        <p class="eyebrow">How to explain it</p>
+        <h2>One input. Three answers.</h2>
+        <ol>
+          <li><span>01</span><p><strong>Same recording</strong>Every model receives the same mono 8 kHz mixture.</p></li>
+          <li><span>02</span><p><strong>Two estimates</strong>Each separator returns two speech tracks. NASS also returns a residual-noise track.</p></li>
+          <li><span>03</span><p><strong>Fair scoring</strong>If references are uploaded, both possible speaker orders are checked and the better PI-SI-SDRi assignment is used.</p></li>
+          <li><span>04</span><p><strong>Clear reporting</strong>Listen to WAV files, compare timing, and keep clean/noisy findings separate in the final report.</p></li>
+        </ol>
+        <div class="tip"><strong>Important:</strong> model labels Speaker 1/2 are output channels, not permanent speaker identities.</div>
+        </div>
+        <section class="results" id="results" hidden aria-live="polite" tabindex="-1"></section>
+      </aside>
+    </section>
+  </main>
+
+  <footer><span>TwoSpeaker Lab</span><span>Local Conv-TasNet - SepFormer - NASS evaluation</span></footer>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
